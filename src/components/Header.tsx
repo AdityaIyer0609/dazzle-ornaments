@@ -9,13 +9,19 @@ import { Icon } from "./Icon"
 export function Header({ page }: { page: Page }) {
   const [open, setOpen] = useState(false)
   const { count, toast } = useCart()
-  const { user } = useAuth()
+  const { user, approved, isAdmin, profile, signOut } = useAuth()
 
   return (
     <>
       <div className="announcement">
         Wholesale desk · design-wise weight, MOQ and wastage · Rajkot
       </div>
+      {user && profile?.status === "pending" && !approved && (
+        <div className="access-banner">
+          Your access request is pending approval. Keep this tab open for automatic
+          unlock, or we will notify you via Email/WhatsApp once approved.
+        </div>
+      )}
       <header className="header">
         <button
           className="menu-trigger"
@@ -40,20 +46,50 @@ export function Header({ page }: { page: Page }) {
           ))}
         </nav>
         <div className="header-actions">
-          {user && (
+          {approved && (
             <AppLink page="search" aria-label="Search">
               <Icon name="search" />
             </AppLink>
           )}
-          <AppLink
-            page="account"
-            className={page === "account" ? "active" : ""}
-            aria-label={user ? "Account" : "Log in"}
-          >
-            <Icon name="user" />
-            <span className="account-label">{user ? "Account" : "Log in"}</span>
-          </AppLink>
-          {user && (
+          {isAdmin && (
+            <AppLink
+              page="desk"
+              className={page === "desk" ? "active" : ""}
+              aria-label="Access desk"
+            >
+              <span className="account-label">Desk</span>
+            </AppLink>
+          )}
+          {user ? (
+            <AppLink
+              page="account"
+              className={page === "account" ? "active" : ""}
+              aria-label="Account"
+            >
+              <Icon name="user" />
+              <span className="account-label">Account</span>
+            </AppLink>
+          ) : (
+            <>
+              <AppLink
+                page="account"
+                className={page === "account" ? "active" : ""}
+                aria-label="Log in"
+              >
+                <Icon name="user" />
+                <span className="account-label">Log in</span>
+              </AppLink>
+              <AppLink
+                page="account"
+                slug="request"
+                className="request-access-link"
+                aria-label="Request access"
+              >
+                <span className="account-label">Request access</span>
+              </AppLink>
+            </>
+          )}
+          {approved && (
             <AppLink
               page="cart"
               className={`cart-link ${page === "cart" ? "active" : ""}`}
@@ -87,14 +123,46 @@ export function Header({ page }: { page: Page }) {
               {label}
             </AppLink>
           ))}
-          <AppLink page="account" onNavigate={() => setOpen(false)}>
-            <span>06</span>
-            {user ? "Account" : "Log in"}
-          </AppLink>
+          {user ? (
+            <AppLink page="account" onNavigate={() => setOpen(false)}>
+              <span>06</span>
+              Account
+            </AppLink>
+          ) : (
+            <>
+              <AppLink page="account" onNavigate={() => setOpen(false)}>
+                <span>06</span>
+                Log in
+              </AppLink>
+              <AppLink page="account" slug="request" onNavigate={() => setOpen(false)}>
+                <span>07</span>
+                Request access
+              </AppLink>
+            </>
+          )}
+          {isAdmin && (
+            <AppLink page="desk" onNavigate={() => setOpen(false)}>
+              <span>08</span>
+              Desk
+            </AppLink>
+          )}
+          {user && (
+            <button
+              type="button"
+              className="guest-menu-link"
+              onClick={() => {
+                setOpen(false)
+                void signOut()
+              }}
+            >
+              <span>09</span>
+              Log out
+            </button>
+          )}
         </div>
         <p>Rajkot · Gujarat · India</p>
       </div>
-      {user && toast && (
+      {approved && toast && (
         <AppLink page="cart" className="cart-toast">
           {toast} · Open cart <Icon name="arrow" />
         </AppLink>

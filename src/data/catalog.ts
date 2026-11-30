@@ -123,6 +123,19 @@ export function familyName(id: FamilyId) {
   return families.find((family) => family.id === id)?.name ?? id
 }
 
+export function familyCount(id: FamilyId) {
+  return catalog.filter((item) => item.family === id).length
+}
+
+export function familyCover(id: FamilyId) {
+  const first = catalog.find((item) => item.family === id)
+  return first?.image ?? ""
+}
+
+export function intendedSetKey() {
+  return "dazzle-intended-set"
+}
+
 export function sameDesign(product: CatalogProduct) {
   return catalog
     .filter((item) => item.name === product.name)

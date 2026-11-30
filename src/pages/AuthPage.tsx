@@ -1,17 +1,33 @@
-import { useState, type FormEvent } from "react"
-import { useAuth } from "../auth/AuthContext"
+import { useEffect, useState, type FormEvent } from "react"
+import { isAdminEmail, useAuth } from "../auth/AuthContext"
 import { AppLink } from "../components/AppLink"
 import { Icon } from "../components/Icon"
+import { Page } from "../components/Page"
+import { intendedSetKey } from "../data/catalog"
+import {
+  INDIAN_STATES,
+  isGstin,
+  isIndianMobile,
+  isIndianPin,
+} from "../data/india"
 
-export function AuthPage() {
+export function AuthPage({ tab = "login" }: { tab?: string }) {
   const { signIn, signUp } = useAuth()
-  const [mode, setMode] = useState<"login" | "signup">("login")
+  const [mode, setMode] = useState<"login" | "request">(
+    tab === "request" ? "request" : "login",
+  )
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [loginEmail, setLoginEmail] = useState("")
   const [missing, setMissing] = useState<string[]>([])
+  const [gstin, setGstin] = useState("")
+  const [mobile, setMobile] = useState("")
+
+  useEffect(() => {
+    setMode(tab === "request" ? "request" : "login")
+  }, [tab])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -21,19 +37,34 @@ export function AuthPage() {
     setMissing([])
     const email = String(data.get("email") ?? "").trim()
     const password = String(data.get("password") ?? "")
-    if (mode === "signup") {
+    if (mode === "request") {
       const name = String(data.get("name") ?? "").trim()
       const company = String(data.get("company") ?? "").trim()
-      const phone = String(data.get("phone") ?? "").trim()
+      const gstinValue = gstin.trim().toUpperCase()
+      const state = String(data.get("state") ?? "").trim()
+      const city = String(data.get("city") ?? "").trim()
+      const zipcode = String(data.get("zipcode") ?? "").trim()
       const empty: string[] = []
       if (!name) empty.push("name")
       if (!company) empty.push("company")
-      if (!phone) empty.push("phone")
+      if (!isGstin(gstinValue)) empty.push("gstin")
       if (!email) empty.push("email")
+      if (!isIndianMobile(mobile)) empty.push("phone")
+      if (!state) empty.push("state")
+      if (!city) empty.push("city")
+      if (!isIndianPin(zipcode)) empty.push("zipcode")
       if (!password) empty.push("password")
       if (empty.length) {
         setMissing(empty)
-        setError("Fill every field to create an account.")
+        if (!isGstin(gstinValue) && gstinValue) {
+          setError("GSTIN must be 15 characters in the official format.")
+        } else if (!isIndianMobile(mobile) && mobile) {
+          setError("Enter a 10-digit mobile number.")
+        } else if (!isIndianPin(zipcode) && zipcode) {
+          setError("Enter a 6-digit PIN code.")
+        } else {
+          setError("Fill every field to request access.")
+        }
         return
       }
       if (password.length < 6) {
@@ -50,18 +81,31 @@ export function AuthPage() {
     try {
       if (mode === "login") {
         await signIn(email, password)
-        window.location.hash = "home"
+        if (isAdminEmail(email)) {
+          window.location.hash = "desk"
+          return
+        }
+        const intended = sessionStorage.getItem(intendedSetKey())
+        sessionStorage.removeItem(intendedSetKey())
+        window.location.hash = intended ? `collections/${intended}` : "home"
       } else {
         const message = await signUp({
           name: String(data.get("name") ?? "").trim(),
           email,
           password,
           company: String(data.get("company") ?? "").trim(),
-          phone: String(data.get("phone") ?? "").trim(),
+          phone: `+91${mobile.replace(/\D/g, "")}`,
+          gstin: gstin.trim().toUpperCase(),
+          state: String(data.get("state") ?? "").trim(),
+          city: String(data.get("city") ?? "").trim(),
+          zipcode: String(data.get("zipcode") ?? "").trim(),
         })
         setLoginEmail(email)
         setMode("login")
-        setNotice(message || "Account created. Log in to continue.")
+        setNotice(
+          message ||
+            "Request received. We will email and WhatsApp you when access is approved.",
+        )
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not continue.")
@@ -71,109 +115,161 @@ export function AuthPage() {
   }
 
   return (
-    <div className="auth-gate">
-      <aside className="auth-gate-visual">
-        <AppLink page="home" className="auth-gate-logo">
-          <img src="/dazzle-logo.png" alt="Dazzle Ornaments Pvt. Ltd." />
-        </AppLink>
-        <div>
-          <p className="eyebrow">Wholesale desk</p>
-          <h2>Rajkot studio login</h2>
-          <p>Cart, custom grams and order history live on this account — not inside the catalogue pages.</p>
+    <Page className="page-main">
+      <section className="wrap auth-page access-page">
+        <p className="eyebrow">Private catalogue</p>
+        <h1>{mode === "login" ? "Log in" : "Request access"}</h1>
+        <p className="auth-lead">
+          Sets are public. Full designs unlock after we approve your desk.
+        </p>
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={mode === "login" ? "selected" : ""}
+            onClick={() => setMode("login")}
+          >
+            Log in
+          </button>
+          <button
+            type="button"
+            className={mode === "request" ? "selected" : ""}
+            onClick={() => setMode("request")}
+          >
+            Request access
+          </button>
         </div>
-      </aside>
-      <section className="auth-gate-panel">
-        <div className="auth-gate-card">
-          <p className="eyebrow">{mode === "login" ? "Welcome back" : "New account"}</p>
-          <h1>{mode === "login" ? "Log in" : "Create account"}</h1>
-          <p className="auth-lead">
-            Your cart and order history stay with this desk login.
-          </p>
-          <div className="auth-tabs">
-            <button
-              type="button"
-              className={mode === "login" ? "selected" : ""}
-              onClick={() => setMode("login")}
-            >
-              Log in
-            </button>
-            <button
-              type="button"
-              className={mode === "signup" ? "selected" : ""}
-              onClick={() => setMode("signup")}
-            >
-              Sign up
-            </button>
-          </div>
-          <form className="cart-form auth-form" onSubmit={submit} noValidate>
-            {mode === "signup" && (
-              <>
-                <label className={missing.includes("name") ? "field-invalid" : ""}>
-                  Name
-                  <input name="name" placeholder="Your full name" />
-                </label>
-                <label className={missing.includes("company") ? "field-invalid" : ""}>
-                  Company
-                  <input name="company" placeholder="Business name" />
-                </label>
-                <label className={missing.includes("phone") ? "field-invalid" : ""}>
-                  Phone
-                  <input name="phone" placeholder="Mobile" />
-                </label>
-              </>
-            )}
-            <label className={missing.includes("email") ? "field-invalid" : ""}>
-              Email
-              <input
-                type="email"
-                name="email"
-                placeholder="name@company.com"
-                defaultValue={loginEmail}
-                key={loginEmail || "email"}
-              />
-            </label>
-            <label className={missing.includes("password") ? "field-invalid" : ""}>
-              Password
-              <span className="password-field">
+        <form className="cart-form auth-form" onSubmit={submit} noValidate>
+          {mode === "request" && (
+            <>
+              <label className={missing.includes("name") ? "field-invalid" : ""}>
+                Full name
+                <input name="name" autoComplete="name" placeholder="As on GST certificate" />
+              </label>
+              <label className={missing.includes("company") ? "field-invalid" : ""}>
+                Company
+                <input name="company" autoComplete="organization" placeholder="Business name" />
+              </label>
+              <label className={missing.includes("gstin") ? "field-invalid" : ""}>
+                GSTIN
                 <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  minLength={6}
-                  placeholder="At least 6 characters"
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  name="gstin"
+                  value={gstin}
+                  maxLength={15}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  placeholder="15-character GSTIN"
+                  onChange={(event) =>
+                    setGstin(event.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""))
+                  }
                 />
-                <button
-                  type="button"
-                  className="password-toggle"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  onClick={() => setShowPassword((open) => !open)}
-                >
-                  <Icon name={showPassword ? "eyeOff" : "eye"} />
-                </button>
-              </span>
-            </label>
-            {error && (
-              <p className="qty-error" role="alert">
-                {error}
-              </p>
-            )}
-            {notice && (
-              <p className="auth-success" role="status">
-                {notice}
-              </p>
-            )}
-            <button className="button dark-button" type="submit" disabled={busy}>
-              {busy ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}
-            </button>
-          </form>
-          <p className="small-note">
-            Guest carts stay on this device until you log in.
-          </p>
-          <AppLink page="home" className="text-link">
-            Back to the site
-          </AppLink>
-        </div>
+              </label>
+            </>
+          )}
+          <label className={missing.includes("email") ? "field-invalid" : ""}>
+            Email
+            <input
+              type="email"
+              name="email"
+              placeholder="name@company.com"
+              defaultValue={loginEmail}
+              key={loginEmail || "email"}
+            />
+          </label>
+          {mode === "request" && (
+            <>
+              <label className={missing.includes("phone") ? "field-invalid" : ""}>
+                Number
+                <span className="phone-prefix">
+                  <span className="phone-prefix-code">+91</span>
+                  <input
+                    name="phone"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    maxLength={10}
+                    placeholder="10-digit mobile"
+                    value={mobile}
+                    onChange={(event) =>
+                      setMobile(event.target.value.replace(/\D/g, "").slice(0, 10))
+                    }
+                  />
+                </span>
+              </label>
+              <label className={missing.includes("state") ? "field-invalid" : ""}>
+                State
+                <select name="state" defaultValue="">
+                  <option value="" disabled>
+                    Select state
+                  </option>
+                  {INDIAN_STATES.map((state) => (
+                    <option key={state} value={state}>
+                      {state}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div>
+                <label className={missing.includes("city") ? "field-invalid" : ""}>
+                  City
+                  <input name="city" autoComplete="address-level2" placeholder="City" />
+                </label>
+                <label className={missing.includes("zipcode") ? "field-invalid" : ""}>
+                  Zipcode
+                  <input
+                    name="zipcode"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    maxLength={6}
+                    placeholder="6-digit PIN"
+                  />
+                </label>
+              </div>
+            </>
+          )}
+          <label className={missing.includes("password") ? "field-invalid" : ""}>
+            Password
+            {mode === "request" ? (
+              <span className="field-hint">You choose this. We send it back when you are approved.</span>
+            ) : null}
+            <span className="password-field">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                minLength={6}
+                placeholder="At least 6 characters"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((open) => !open)}
+              >
+                <Icon name={showPassword ? "eyeOff" : "eye"} />
+              </button>
+            </span>
+          </label>
+          {error && (
+            <p className="qty-error" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="auth-success" role="status">
+              {notice}
+            </p>
+          )}
+          <button className="button dark-button" type="submit" disabled={busy}>
+            {busy
+              ? "Please wait…"
+              : mode === "login"
+                ? "Log in"
+                : "Request access"}
+          </button>
+        </form>
+        <AppLink page="collections" className="chip-button">
+          Back to sets <Icon name="arrow" />
+        </AppLink>
       </section>
-    </div>
+    </Page>
   )
 }

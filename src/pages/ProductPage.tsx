@@ -354,7 +354,7 @@ export function ProductPage({ slug }: { slug?: string }) {
               Add to cart <Icon name="bag" />
             </button>
             {lines.length > 0 && (
-              <AppLink page="cart" className="text-link">
+              <AppLink page="cart" className="chip-button">
                 View cart <Icon name="arrow" />
               </AppLink>
             )}

@@ -17,6 +17,7 @@ export const pages = [
   "search",
   "cart",
   "account",
+  "desk",
 ] as const
 
 export type Page = (typeof pages)[number]
@@ -40,7 +41,7 @@ export function readRoute(hash = window.location.hash): Route {
   const slug = rest.join("/") || undefined
   if (head === "product") return { page: "product", slug }
   if (head === "collections") return { page: "collections", slug }
-  if (pages.includes(head as Page)) return { page: head as Page }
+  if (pages.includes(head as Page)) return { page: head as Page, slug }
   return { page: "home" }
 }
 

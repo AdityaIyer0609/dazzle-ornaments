@@ -7,18 +7,18 @@ import { fetchMyOrders, type SavedOrder } from "../lib/backend"
 import { formatWeight } from "../data/catalog"
 
 export function AccountPage() {
-  const { user, profile, ready, signOut } = useAuth()
+  const { user, profile, ready, signOut, approved, isAdmin } = useAuth()
   const [orders, setOrders] = useState<SavedOrder[]>([])
   const [error, setError] = useState("")
 
   useEffect(() => {
-    if (!user) return
+    if (!user || !approved) return
     fetchMyOrders()
       .then(setOrders)
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Could not load orders."),
       )
-  }, [user])
+  }, [approved, user])
 
   if (!ready) {
     return (
@@ -56,7 +56,8 @@ export function AccountPage() {
             <p className="eyebrow">Your desk</p>
             <h1>{profile?.full_name || "Account"}</h1>
           </div>
-          <button type="button" className="text-link" onClick={() => void signOut()}>
+          <button type="button" className="chip-button" onClick={() => void signOut()}>
+            <Icon name="logOut" />
             Log out
           </button>
         </div>
@@ -82,13 +83,24 @@ export function AccountPage() {
                   <dt>Phone</dt>
                   <dd>{profile?.phone || "—"}</dd>
                 </div>
+                <div>
+                  <dt>Access</dt>
+                  <dd>{profile?.status || "—"}</dd>
+                </div>
               </dl>
             </section>
             <div className="account-actions">
+              {approved && (
               <AppLink page="cart" className="button dark-button">
                 Open cart <Icon name="bag" />
               </AppLink>
-              <AppLink page="collections" className="text-link">
+              )}
+              {isAdmin && (
+                <AppLink page="desk" className="button dark-button">
+                  Access desk <Icon name="arrow" />
+                </AppLink>
+              )}
+              <AppLink page="collections" className="chip-button">
                 Catalogue <Icon name="arrow" />
               </AppLink>
             </div>

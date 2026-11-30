@@ -14,11 +14,11 @@ export function ProductCard({
   index?: number
 }) {
   const reduce = useReducedMotion()
-  const { user, askLogin } = useAuth()
+  const { approved, askLogin } = useAuth()
 
   return (
     <motion.article className="product-card" {...staggerProps(reduce, index)}>
-      {user ? (
+      {approved ? (
       <AppLink page="product" slug={item.id} className="product-image">
         <img src={item.image} alt={`${item.name} ${formatWeight(item.weight)}`} loading="lazy" decoding="async" />
         <em className="weight-badge">{formatWeight(item.weight)}</em>
@@ -31,7 +31,7 @@ export function ProductCard({
           type="button"
           className="product-image"
           onClick={() =>
-            askLogin("You need to log in to see item details.")
+            askLogin("Request access to open this design.")
           }
         >
           <img src={item.image} alt={`${item.name} ${formatWeight(item.weight)}`} loading="lazy" decoding="async" />

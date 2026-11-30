@@ -1,5 +1,6 @@
 import { useAuth } from "../auth/AuthContext"
 import { AppLink } from "./AppLink"
+import { Icon } from "./Icon"
 
 export function LoginPrompt() {
   const { loginPrompt, closeLoginPrompt } = useAuth()
@@ -16,18 +17,20 @@ export function LoginPrompt() {
       <div className="login-prompt-card">
         <p className="eyebrow">Members only</p>
         <h2 id="login-prompt-title">{loginPrompt}</h2>
-        <p>Log in or create an account to open designs, cart and order history.</p>
+        <p>Request access, then log in once we approve your desk.</p>
         <div className="login-prompt-actions">
           <AppLink
             page="account"
+            slug="request"
             className="button dark-button"
             onNavigate={closeLoginPrompt}
           >
+            Request access
+          </AppLink>
+          <AppLink page="account" className="chip-button" onNavigate={closeLoginPrompt}>
+            <Icon name="user" />
             Log in
           </AppLink>
-          <button type="button" className="text-link" onClick={closeLoginPrompt}>
-            Not now
-          </button>
         </div>
       </div>
     </div>

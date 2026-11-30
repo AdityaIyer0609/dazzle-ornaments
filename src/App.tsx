@@ -8,6 +8,7 @@ import { LoginPrompt } from "./components/LoginPrompt"
 import { Page as PageShell } from "./components/Page"
 import { readRoute, type Route } from "./data/site"
 import { AccountPage } from "./pages/AccountPage"
+import { AdminDesk } from "./pages/AdminDesk"
 import { AuthPage } from "./pages/AuthPage"
 import { CartPage } from "./pages/CartPage"
 import { Collections } from "./pages/Collections"
@@ -27,7 +28,7 @@ export default function App() {
 }
 
 function AppShell() {
-  const { user, ready, askLogin } = useAuth()
+  const { user, ready, approved, askLogin } = useAuth()
   const [route, setRoute] = useState<Route>(() => readRoute())
 
   useEffect(() => {
@@ -51,25 +52,16 @@ function AppShell() {
     }
   }, [])
 
-  const authGate = route.page === "account" && (!ready || !user)
   const locked =
     ready &&
-    !user &&
+    !approved &&
     (route.page === "product" || route.page === "cart" || route.page === "search")
 
   useEffect(() => {
     if (!locked) return
-    askLogin(
-      route.page === "product"
-        ? "You need to log in to see item details."
-        : "You need to log in to continue.",
-    )
+    askLogin("Request access or log in to open designs.")
     window.location.hash = "collections"
   }, [askLogin, locked, route.page])
-
-  if (authGate) {
-    return <AuthPage />
-  }
 
   return (
     <>
@@ -77,6 +69,7 @@ function AppShell() {
       <PageView
         key={`${(locked ? "collections" : route.page)}/${route.slug ?? ""}`}
         route={locked ? { page: "collections" } : route}
+        user={user}
       />
       <Footer />
       <LoginPrompt />
@@ -84,7 +77,13 @@ function AppShell() {
   )
 }
 
-function PageView({ route }: { route: Route }) {
+function PageView({
+  route,
+  user,
+}: {
+  route: Route
+  user: ReturnType<typeof useAuth>["user"]
+}) {
   switch (route.page) {
     case "collections":
       return <Collections familySlug={route.slug} />
@@ -103,7 +102,10 @@ function PageView({ route }: { route: Route }) {
         </PageShell>
       )
     case "account":
+      if (!user) return <AuthPage tab={route.slug} />
       return <AccountPage />
+    case "desk":
+      return <AdminDesk />
     case "search":
       return <SearchPage />
     default:

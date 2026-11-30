@@ -1,6 +1,7 @@
 import { useRef } from "react"
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from "motion/react"
 import { photos } from "../data/site"
+import { useAuth } from "../auth/AuthContext"
 import { catalog } from "../data/catalog"
 import { AppLink } from "../components/AppLink"
 import { Enquiry } from "../components/Enquiry"
@@ -11,6 +12,7 @@ import { Page } from "../components/Page"
 import { ProductCard } from "../components/ProductCard"
 
 export function Home() {
+  const { approved } = useAuth()
   const reduce = useReducedMotion()
   const campaignRef = useRef<HTMLElement>(null)
   const { scrollYProgress } = useScroll({
@@ -84,7 +86,7 @@ export function Home() {
               form with exacting execution. Our visual vocabulary is confident,
               considered and made for a world beyond convention.
             </p>
-            <AppLink page="about" className="text-link">
+            <AppLink page="about" className="chip-button">
               Discover our story <Icon name="arrow" />
             </AppLink>
           </div>
@@ -97,8 +99,8 @@ export function Home() {
             <p className="eyebrow">Explore by form</p>
             <h2>The collection</h2>
           </div>
-          <AppLink page="collections" className="text-link">
-            View all designs <Icon name="arrow" />
+          <AppLink page="collections" className="chip-button">
+            View sets <Icon name="arrow" />
           </AppLink>
         </motion.div>
         <div className="collection-grid">
@@ -137,6 +139,7 @@ export function Home() {
           <h2>Objects of distinction</h2>
           <p>A considered selection of forms from the Dazzle studio.</p>
         </motion.div>
+        {approved ? (
         <div className="product-grid">
           {catalog
             .filter((item) => item.name === "Tops latkan")
@@ -145,6 +148,11 @@ export function Home() {
               <ProductCard key={item.id} item={item} index={index} />
             ))}
         </div>
+        ) : (
+        <p className="featured-note">
+          Full design weights open after catalogue access is approved.
+        </p>
+        )}
       </section>
 
       <section className="craft-split">
