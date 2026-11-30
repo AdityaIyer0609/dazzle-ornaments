@@ -83,13 +83,15 @@ export function AdminDesk() {
 
   useEffect(() => {
     if (!ready || !user || !isAdmin) return
-    void requireSupabase()
-      .rpc("ensure_tester_admin")
-      .then(() => refreshProfile())
-      .then(() => load())
-      .catch((err) =>
-        setError(err instanceof Error ? err.message : "Could not load requests."),
-      )
+    void (async () => {
+      try {
+        await requireSupabase().rpc("ensure_tester_admin")
+        await refreshProfile()
+        await load()
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not load requests.")
+      }
+    })()
   }, [isAdmin, load, ready, refreshProfile, user])
 
   async function approve(row: RequestRow) {
