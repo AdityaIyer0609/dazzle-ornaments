@@ -108,6 +108,97 @@ begin
 end;
 $$;
 
+create or replace function public.admin_list_accounts()
+returns table (
+  id uuid,
+  full_name text,
+  email text,
+  phone text,
+  status text,
+  created_at timestamptz,
+  company text,
+  gstin text,
+  state text,
+  city text,
+  zipcode text
+)
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  perform public.ensure_tester_admin();
+  return query
+  with from_profiles as (
+    select p.id, p.full_name, u.email::text as email, p.phone, p.status, p.created_at,
+           p.company, p.gstin, p.state, p.city, p.zipcode
+    from public.profiles p
+    join auth.users u on u.id = p.id
+    where p.status = 'approved'
+      and p.role is distinct from 'admin'
+  ),
+  from_requests as (
+    select distinct on (lower(r.email))
+      coalesce(r.user_id, r.id) as id,
+      r.full_name,
+      r.email,
+      r.phone,
+      r.status,
+      r.created_at,
+      r.company,
+      r.gstin,
+      r.state,
+      r.city,
+      r.zipcode
+    from public.access_requests r
+    where r.status = 'approved'
+      and lower(r.email) not in (
+        'crn7forlife@gmail.com',
+        'djr00774@gmail.com'
+      )
+      and not exists (
+        select 1 from from_profiles f where lower(f.email) = lower(r.email)
+      )
+    order by lower(r.email), r.created_at desc
+  )
+  select * from from_profiles
+  union all
+  select * from from_requests
+  order by created_at desc;
+end;
+$$;
+
+create or replace function public.reject_access(target uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  req public.access_requests%rowtype;
+begin
+  perform public.ensure_tester_admin();
+  select * into req from public.access_requests where id = target;
+  if req.id is null then
+    raise exception 'Request not found';
+  end if;
+  update public.access_requests set status = 'rejected' where id = target;
+  if req.user_id is not null then
+    update public.profiles
+    set status = 'rejected'
+    where id = req.user_id and role is distinct from 'admin';
+  elsif coalesce(req.email, '') <> '' then
+    update public.profiles p
+    set status = 'rejected'
+    from auth.users u
+    where u.id = p.id
+      and lower(u.email) = lower(req.email)
+      and p.role is distinct from 'admin';
+  end if;
+  return true;
+end;
+$$;
+
 create or replace function public.submit_access_request(
   p_name text,
   p_phone text,
@@ -344,7 +435,9 @@ $$;
 
 grant execute on function public.ensure_tester_admin() to authenticated;
 grant execute on function public.admin_list_requests() to authenticated;
+grant execute on function public.admin_list_accounts() to authenticated;
 grant execute on function public.approve_access(uuid, text) to authenticated;
+grant execute on function public.reject_access(uuid) to authenticated;
 
 create extension if not exists pgcrypto;
 

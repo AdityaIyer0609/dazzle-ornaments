@@ -69,6 +69,7 @@ function openWhatsApp(row: RequestRow) {
 
 export function AdminDesk() {
   const { ready, user, isAdmin, refreshProfile, signOut } = useAuth()
+  const [tab, setTab] = useState<"pending" | "approved">("pending")
   const [rows, setRows] = useState<RequestRow[]>([])
   const [error, setError] = useState("")
   const [busyId, setBusyId] = useState("")
@@ -119,6 +120,24 @@ export function AdminDesk() {
     }
   }
 
+  async function reject(row: RequestRow) {
+    setBusyId(row.id)
+    setError("")
+    try {
+      const client = requireSupabase()
+      await client.rpc("ensure_tester_admin")
+      const { error: rpcError } = await client.rpc("reject_access", {
+        target: row.id,
+      })
+      if (rpcError) throw new Error(rpcError.message)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reject.")
+    } finally {
+      setBusyId("")
+    }
+  }
+
   if (!ready) {
     return (
       <Page className="page-main">
@@ -142,7 +161,7 @@ export function AdminDesk() {
           <div className="desk-head-links">
             <AppLink page="account" className="chip-button">
               <Icon name="user" />
-              Log in
+              <span>Log in</span>
             </AppLink>
             {user && (
               <button type="button" className="chip-button" onClick={() => void signOut()}>
@@ -157,7 +176,7 @@ export function AdminDesk() {
   }
 
   const pending = rows.filter((row) => row.status === "pending")
-  const others = rows.filter((row) => row.status !== "pending")
+  const approvedAccounts = rows.filter((row) => row.status === "approved")
 
   return (
     <Page className="page-main">
@@ -165,7 +184,7 @@ export function AdminDesk() {
         <div className="account-head">
           <div>
             <p className="eyebrow">Wholesale desk</p>
-            <h1>Access requests</h1>
+            <h1>Wholesale desk</h1>
           </div>
           <div className="desk-head-links">
             <button type="button" className="chip-button" onClick={() => void load()}>
@@ -197,62 +216,86 @@ export function AdminDesk() {
         )}
         <p className="small-note">
           Verify GSTIN copies the number and opens the GST Search Taxpayer page —
-          paste, solve the captcha, then Approve. Approve also emails the buyer and
-          opens WhatsApp.
+          paste, solve the captcha, then Approve or Reject. Approve emails the
+          buyer and opens WhatsApp.
         </p>
-        <div className="desk-list">
-          {!pending.length && (
-            <p className="small-note">No pending requests.</p>
-          )}
-          {pending.map((row) => (
-            <article key={row.id} className="order-card desk-card">
-              <div>
-                <p className="eyebrow">{row.status}</p>
-                <strong>{row.full_name || "—"}</strong>
-                <GstinLine gstin={row.gstin} />
-                <small>{requestMeta(row)}</small>
-              </div>
-              <div className="desk-actions">
-                <button
-                  type="button"
-                  className="button dark-button"
-                  disabled={busyId === row.id}
-                  onClick={() => void approve(row)}
-                >
-                  {busyId === row.id ? "Approving…" : "Approve"}
-                </button>
-              </div>
-            </article>
-          ))}
+        <div className="auth-tabs desk-tabs">
+          <button
+            type="button"
+            className={tab === "pending" ? "selected" : ""}
+            onClick={() => setTab("pending")}
+          >
+            Pending{pending.length ? ` (${pending.length})` : ""}
+          </button>
+          <button
+            type="button"
+            className={tab === "approved" ? "selected" : ""}
+            onClick={() => setTab("approved")}
+          >
+            Approved{approvedAccounts.length ? ` (${approvedAccounts.length})` : ""}
+          </button>
         </div>
-        {others.length > 0 && (
-          <>
-            <h2 className="desk-sub">Approved</h2>
-            <div className="desk-list">
-              {others.map((row) => (
-                <article key={row.id} className="order-card desk-card">
-                  <div>
-                    <p className="eyebrow">{row.status}</p>
-                    <strong>{row.full_name || "—"}</strong>
-                    <GstinLine gstin={row.gstin} />
-                    <small>{requestMeta(row)}</small>
-                  </div>
-                  {row.status === "approved" && (
-                    <div className="desk-actions">
-                      <button
-                        type="button"
-                        className="chip-button"
-                        onClick={() => openWhatsApp(row)}
-                      >
-                        <Icon name="chat" />
-                        Resend WhatsApp
-                      </button>
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          </>
+        {tab === "pending" ? (
+          <div className="desk-list">
+            {!pending.length && (
+              <p className="small-note">No pending requests.</p>
+            )}
+            {pending.map((row) => (
+              <article key={row.id} className="order-card desk-card">
+                <div>
+                  <p className="eyebrow">{row.status}</p>
+                  <strong>{row.full_name || "—"}</strong>
+                  <GstinLine gstin={row.gstin} />
+                  <small>{requestMeta(row)}</small>
+                </div>
+                <div className="desk-actions">
+                  <button
+                    type="button"
+                    className="chip-button reject"
+                    disabled={busyId === row.id}
+                    onClick={() => void reject(row)}
+                  >
+                    <Icon name="close" />
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    className="button dark-button"
+                    disabled={busyId === row.id}
+                    onClick={() => void approve(row)}
+                  >
+                    {busyId === row.id ? "Please wait…" : "Approve"}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="desk-list">
+            {!approvedAccounts.length && (
+              <p className="small-note">No approved requests yet.</p>
+            )}
+            {approvedAccounts.map((row) => (
+              <article key={row.id} className="order-card desk-card">
+                <div>
+                  <p className="eyebrow">{row.status}</p>
+                  <strong>{row.full_name || "—"}</strong>
+                  <GstinLine gstin={row.gstin} />
+                  <small>{requestMeta(row)}</small>
+                </div>
+                <div className="desk-actions">
+                  <button
+                    type="button"
+                    className="chip-button"
+                    onClick={() => openWhatsApp(row)}
+                  >
+                    <Icon name="chat" />
+                    WhatsApp
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
         )}
       </section>
     </Page>

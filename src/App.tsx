@@ -28,7 +28,7 @@ export default function App() {
 }
 
 function AppShell() {
-  const { user, ready, approved, askLogin } = useAuth()
+  const { user, ready, approved, isAdmin, askLogin } = useAuth()
   const [route, setRoute] = useState<Route>(() => readRoute())
 
   useEffect(() => {
@@ -54,14 +54,19 @@ function AppShell() {
 
   const locked =
     ready &&
-    !approved &&
-    (route.page === "product" || route.page === "cart" || route.page === "search")
+    ((route.page === "product" && !approved) ||
+      ((route.page === "cart" || route.page === "search") && !user))
 
   useEffect(() => {
     if (!locked) return
     askLogin("Request access or log in to open designs.")
     window.location.hash = "collections"
   }, [askLogin, locked, route.page])
+
+  useEffect(() => {
+    if (!ready || route.page !== "desk" || isAdmin) return
+    window.location.hash = "account"
+  }, [isAdmin, ready, route.page])
 
   return (
     <>
@@ -70,6 +75,7 @@ function AppShell() {
         key={`${(locked ? "collections" : route.page)}/${route.slug ?? ""}`}
         route={locked ? { page: "collections" } : route}
         user={user}
+        isAdmin={isAdmin}
       />
       <Footer />
       <LoginPrompt />
@@ -80,9 +86,11 @@ function AppShell() {
 function PageView({
   route,
   user,
+  isAdmin,
 }: {
   route: Route
   user: ReturnType<typeof useAuth>["user"]
+  isAdmin: boolean
 }) {
   switch (route.page) {
     case "collections":
@@ -105,6 +113,7 @@ function PageView({
       if (!user) return <AuthPage tab={route.slug} />
       return <AccountPage />
     case "desk":
+      if (!user || !isAdmin) return <AuthPage />
       return <AdminDesk />
     case "search":
       return <SearchPage />

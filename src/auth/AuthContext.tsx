@@ -267,8 +267,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const closeLoginPrompt = useCallback(() => setLoginPrompt(null), [])
 
-  const isAdmin = profile?.role === "admin"
-  const approved = isAdmin || profile?.status === "approved"
+  const isAdmin = Boolean(session?.user && profile?.role === "admin")
+  const approved = Boolean(
+    session?.user && (isAdmin || profile?.status === "approved"),
+  )
 
   const value = useMemo(
     () => ({

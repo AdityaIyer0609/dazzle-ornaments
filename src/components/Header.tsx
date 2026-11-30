@@ -46,12 +46,12 @@ export function Header({ page }: { page: Page }) {
           ))}
         </nav>
         <div className="header-actions">
-          {approved && (
+          {user && (
             <AppLink page="search" aria-label="Search">
               <Icon name="search" />
             </AppLink>
           )}
-          {isAdmin && (
+          {user && isAdmin && (
             <AppLink
               page="desk"
               className={page === "desk" ? "active" : ""}
@@ -89,7 +89,7 @@ export function Header({ page }: { page: Page }) {
               </AppLink>
             </>
           )}
-          {approved && (
+          {user && (
             <AppLink
               page="cart"
               className={`cart-link ${page === "cart" ? "active" : ""}`}
@@ -140,7 +140,7 @@ export function Header({ page }: { page: Page }) {
               </AppLink>
             </>
           )}
-          {isAdmin && (
+          {user && isAdmin && (
             <AppLink page="desk" onNavigate={() => setOpen(false)}>
               <span>08</span>
               Desk
@@ -162,7 +162,7 @@ export function Header({ page }: { page: Page }) {
         </div>
         <p>Rajkot · Gujarat · India</p>
       </div>
-      {approved && toast && (
+      {user && toast && (
         <AppLink page="cart" className="cart-toast">
           {toast} · Open cart <Icon name="arrow" />
         </AppLink>

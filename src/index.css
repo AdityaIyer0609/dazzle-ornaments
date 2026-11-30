@@ -183,6 +183,7 @@ img {
   font-size: 10px !important;
   border-bottom: 1px solid var(--color-ink);
   padding: 0.35rem 0 !important;
+  white-space: nowrap;
 }
 
 .menu-trigger {
@@ -311,17 +312,19 @@ em {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   gap: 0.5rem;
   min-width: 0;
   width: max-content;
   max-width: 100%;
-  padding: 0.62rem 0.9rem;
+  padding: 0.62rem 1rem;
   border: 1px solid var(--color-gold);
   background: #fff;
   color: var(--color-gold);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   font-size: 10px;
+  white-space: nowrap;
   transition:
     background 0.3s ease,
     color 0.3s ease;
@@ -906,6 +909,18 @@ em {
   flex-wrap: wrap;
   gap: 0.8rem;
   justify-content: flex-end;
+  align-items: center;
+}
+
+.desk-actions .chip-button.reject {
+  border-color: #8a3b32;
+  color: #8a3b32;
+}
+
+.desk-actions .chip-button.reject:hover,
+.desk-actions .chip-button.reject:focus-visible {
+  background: #8a3b32;
+  color: #fff;
 }
 
 .desk-sub {
@@ -1517,6 +1532,11 @@ footer {
 
   .desk-actions .button {
     width: 100%;
+  }
+
+  .desk-actions .chip-button {
+    width: 100%;
+    justify-content: center;
   }
 
   .account-head {
@@ -3361,6 +3381,7 @@ input[type="range"]::-webkit-slider-thumb {
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .login-prompt {
