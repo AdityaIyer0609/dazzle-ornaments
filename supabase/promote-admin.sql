@@ -324,7 +324,90 @@ begin
       where id = uid;
     end if;
   end if;
+  begin
+    perform public.notify_admin_new_request(
+      coalesce(p_name, ''),
+      lower(trim(p_email)),
+      coalesce(p_phone, ''),
+      coalesce(p_company, ''),
+      coalesce(p_gstin, ''),
+      coalesce(p_state, ''),
+      coalesce(p_city, ''),
+      coalesce(p_zipcode, '')
+    );
+  exception when others then
+    raise notice 'Admin notify failed: %', sqlerrm;
+  end;
   return true;
+end;
+$$;
+
+create or replace function public.notify_admin_new_request(
+  p_name text,
+  p_email text,
+  p_phone text,
+  p_company text,
+  p_gstin text,
+  p_state text,
+  p_city text,
+  p_zipcode text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, net, private, extensions
+as $$
+declare
+  api_key text;
+  sender_email text;
+  sender_name text;
+  desk_link text;
+  html text;
+  esc text;
+begin
+  if public.is_desk_admin_email(p_email) then
+    return;
+  end if;
+  api_key := public.setting('brevo_api_key');
+  if coalesce(api_key, '') = '' then
+    return;
+  end if;
+  sender_email := coalesce(nullif(public.setting('brevo_sender_email'), ''), 'djr00774@gmail.com');
+  sender_name := coalesce(nullif(public.setting('brevo_sender_name'), ''), 'Dazzle Ornaments');
+  desk_link := rtrim(coalesce(nullif(public.setting('frontend_url'), ''), 'https://dazzle-ornaments.vercel.app'), '/')
+    || '/#desk';
+  esc := replace(replace(replace(coalesce(p_name, ''), '&', '&amp;'), '<', '&lt;'), '"', '&quot;');
+  html :=
+    '<div style="font-family:Georgia,serif;color:#1c1b19;padding:24px">'
+    || '<p>A customer requested catalogue access.</p>'
+    || '<p>'
+    || 'Name: <strong>' || esc || '</strong><br/>'
+    || 'Company: <strong>' || replace(replace(coalesce(p_company, ''), '&', '&amp;'), '<', '&lt;') || '</strong><br/>'
+    || 'GSTIN: <strong>' || replace(replace(coalesce(p_gstin, ''), '&', '&amp;'), '<', '&lt;') || '</strong><br/>'
+    || 'Email: <strong>' || replace(replace(coalesce(p_email, ''), '&', '&amp;'), '<', '&lt;') || '</strong><br/>'
+    || 'Number: <strong>' || replace(replace(coalesce(p_phone, ''), '&', '&amp;'), '<', '&lt;') || '</strong><br/>'
+    || 'Location: <strong>'
+    || replace(replace(concat_ws(', ', nullif(p_city, ''), nullif(p_state, ''), nullif(p_zipcode, '')), '&', '&amp;'), '<', '&lt;')
+    || '</strong>'
+    || '</p>'
+    || '<p>Open the desk to approve or reject:</p>'
+    || '<p><a href="' || desk_link || '">' || desk_link || '</a></p>'
+    || '<p>Dazzle Ornaments · Rajkot</p></div>';
+  perform net.http_post(
+    url := 'https://api.brevo.com/v3/smtp/email',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'accept', 'application/json',
+      'api-key', api_key
+    )::jsonb,
+    body := jsonb_build_object(
+      'sender', jsonb_build_object('email', sender_email, 'name', sender_name),
+      'to', jsonb_build_array(jsonb_build_object('email', 'djr00774@gmail.com', 'name', 'Dazzle Admin')),
+      'subject', 'New catalogue access request — ' || coalesce(nullif(p_name, ''), p_email),
+      'htmlContent', html
+    )::jsonb,
+    timeout_milliseconds := 4000
+  );
 end;
 $$;
 
