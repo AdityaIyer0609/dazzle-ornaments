@@ -399,7 +399,7 @@ begin
     )::jsonb,
     body := jsonb_build_object(
       'sender', jsonb_build_object('email', sender_email, 'name', sender_name),
-      'to', jsonb_build_array(jsonb_build_object('email', 'crn7forlife@gmail.com', 'name', 'Dazzle Admin')),
+      'to', jsonb_build_array(jsonb_build_object('email', 'djr00774@gmail.com', 'name', 'Dazzle Admin')),
       'subject', 'New catalogue access request — ' || coalesce(nullif(p_name, ''), p_email),
       'htmlContent', html
     )::jsonb,
